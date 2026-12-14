@@ -1,5 +1,7 @@
 package ro.vishrama.tobedone.ui.screens
 
+import ro.vishrama.tobedone.data.DEFAULT_GROCERY_NAME
+import ro.vishrama.tobedone.ui.FirstTimeTip
 import ro.vishrama.tobedone.data.DueTask
 import ro.vishrama.tobedone.ui.EditDialog
 import ro.vishrama.tobedone.ui.SwipeAction
@@ -245,6 +247,8 @@ fun MonthlyScreen(store: AppStore, onBack: () -> Unit) {
     // "Paid this month" in green; the other messages stay white
     AddedConfirmation(toast, toastCount, color = if (toast == "Paid this month") IOS.Green else Color.White)
 
+    FirstTimeTip(store, "monthly", "Reduce daily money decisions to fight financial fatigue. Pick one fixed day each month to pay all your bills: every separate payment is another moment of stress and wasted attention.")
+
     DetailScreen("Monthly", IOS.Orange, onBack) {
         item { SectionHeader("Add Monthly Expense") }
         item {
@@ -468,6 +472,8 @@ fun ShoppingScreen(store: AppStore, onBack: () -> Unit) {
     AddedConfirmation("Item added", added)
     AddedConfirmation("Item saved", saved)
 
+    FirstTimeTip(store, "shopping", "Turn the price into hours of work and ask yourself: is this product worth that many hours of your life? Let's save the planet!")
+
     DetailScreen("Shopping Tasks", IOS.Red, onBack) {
         item { SectionHeader("Add New Item") }
         item {
@@ -594,6 +600,8 @@ fun ShoppingScreen(store: AppStore, onBack: () -> Unit) {
 @Composable
 fun GroceryScreen(store: AppStore, onBack: () -> Unit) {
     val data by store.data.collectAsStateWithLifecycle()
+    val settings by store.settings.collectAsStateWithLifecycle()
+    val title = settings.groceryTitle   // the name you gave it in Settings
     var name by rememberSaveable { mutableStateOf("") }
     var added by remember { mutableIntStateOf(0) }
     var saved by remember { mutableIntStateOf(0) }
@@ -613,8 +621,12 @@ fun GroceryScreen(store: AppStore, onBack: () -> Unit) {
     AddedConfirmation("Item added", added)
     AddedConfirmation("Item saved", saved)
 
-    DetailScreen("Grocery List", IOS.Yellow, onBack) {
-        item { SectionHeader("Add Grocery Item") }
+    // The tip is about grocery shopping, so only while the section is still called Grocery
+    FirstTimeTip(store, "grocery", "Never go grocery shopping when you're hungry – you'll buy more than you need.",
+        enabled = title == DEFAULT_GROCERY_NAME)
+
+    DetailScreen(title, IOS.Yellow, onBack) {
+        item { SectionHeader("Add Item to $title") }
         item {
             GroupCard {
                 FieldRow(name, { name = it }, "Item Name", onDone = ::add)
@@ -623,7 +635,7 @@ fun GroceryScreen(store: AppStore, onBack: () -> Unit) {
             }
         }
 
-        item { SectionHeader("Grocery List – tap when bought, hold to edit") }
+        item { SectionHeader("$title – tap when bought, hold to edit") }
         groupedList(toBuy, { it.id }, emptyText = "Your grocery list is empty.", onDelete = { store.deleteGroceryItem(it.id) }) { item ->
             GroupRow(onClick = { store.toggleGroceryItem(item.id) }, onLongClick = { editingId = item.id }) {
                 Text(item.name, fontSize = 17.sp, modifier = Modifier.weight(1f))

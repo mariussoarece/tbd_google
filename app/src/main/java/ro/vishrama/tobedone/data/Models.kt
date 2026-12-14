@@ -184,7 +184,14 @@ data class Settings(
     val firstLaunchAt: Long = 0L,
     val reviewAsked1: Boolean = false,
     val reviewAsked2: Boolean = false,
-)
+    /** Your own name for Grocery (e.g. "Market", "Pharmacy"); empty = "Grocery". */
+    val groceryName: String = "",
+) {
+    /** The name shown on Home and in the Grocery screen. */
+    val groceryTitle: String get() = groceryName.trim().ifEmpty { DEFAULT_GROCERY_NAME }
+}
+
+const val DEFAULT_GROCERY_NAME = "Grocery"
 
 /** Same list as the iOS Settings screen. */
 val CURRENCIES = listOf(

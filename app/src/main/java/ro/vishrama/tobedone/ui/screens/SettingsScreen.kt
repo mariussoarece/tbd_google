@@ -1,5 +1,9 @@
 package ro.vishrama.tobedone.ui.screens
 
+import ro.vishrama.tobedone.data.DEFAULT_GROCERY_NAME
+import ro.vishrama.tobedone.ui.theme.LocalGrouped
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import android.content.Intent
 import android.provider.Settings as AndroidSettings
 import androidx.compose.material3.Switch
@@ -39,6 +43,7 @@ fun SettingsScreen(store: AppStore, onBack: () -> Unit) {
     val s by store.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var name by rememberSaveable { mutableStateOf(s.userName) }
+    var groceryName by rememberSaveable { mutableStateOf(s.groceryName) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
     val notificationsOff = !NotificationManagerCompat.from(context).areNotificationsEnabled()
 
@@ -48,6 +53,21 @@ fun SettingsScreen(store: AppStore, onBack: () -> Unit) {
             GroupCard {
                 FieldRow(name, { name = it; store.setUserName(it.trim()) }, "Enter your name")
             }
+        }
+
+        // Rename Grocery (e.g. "Market", "Pharmacy", "Cumpărături")
+        item { SectionHeader("Grocery name") }
+        item {
+            GroupCard {
+                FieldRow(groceryName, { groceryName = it; store.setGroceryName(it.trim()) }, DEFAULT_GROCERY_NAME)
+            }
+        }
+        item {
+            Text(
+                "Shown on Home and as the title of the list. Leave it empty to use \"$DEFAULT_GROCERY_NAME\".",
+                fontSize = 13.sp, color = LocalGrouped.current.secondaryText,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
         }
 
         item { SectionHeader("Appearance") }

@@ -81,6 +81,10 @@ The PNG files go to "ToBeDone Android Screenshots" on your Desktop.
   with a "For" scroll wheel (Daily 100 days, Weekly 52 weeks, Biweekly 78 times, Monthly 36 months, Yearly 50 years).
 - Duration is a scroll wheel: 5-minute steps up to 2 hours, then every 30 minutes up to 8 hours.
 
+**New in 3.2**
+- Settings → **Grocery name**: rename Grocery (e.g. "Market", "Pharmacy"); used on Home and in the list.
+- First-time tips (once) in Monthly, Shopping and Grocery, like the iPhone app; the grocery tip only while it's called Grocery.
+
 **Settings** – your name, theme (Default / Light / Dark), currency (same list as iOS),
 daily summary notification (default 21:00) and activity-start notifications.
 

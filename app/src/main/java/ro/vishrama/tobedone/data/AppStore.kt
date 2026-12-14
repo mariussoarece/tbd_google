@@ -47,6 +47,11 @@ class AppStore private constructor(private val appContext: Context) {
     fun setTheme(v: ThemeSetting) = updateSettings { it.copy(theme = v) }
     fun setCurrency(v: String) = updateSettings { it.copy(currency = v) }
     fun setUserName(v: String) = updateSettings { it.copy(userName = v) }
+    fun setGroceryName(v: String) = updateSettings { it.copy(groceryName = v) }
+
+    /** First-time tips ("💡 Tip" when a screen is opened for the first time): shown once each. */
+    fun tipShown(key: String): Boolean = isDemo || prefs.getBoolean("tipShown.$key", false)
+    fun markTipShown(key: String) { if (!isDemo) prefs.edit().putBoolean("tipShown.$key", true).apply() }
     fun setHasSeenIntro(v: Boolean) = updateSettings { it.copy(hasSeenIntro = v) }
     fun setDailySummary(v: Boolean) = updateSettings(refresh = true) { it.copy(dailySummaryEnabled = v) }
     fun setActivityStart(v: Boolean) = updateSettings(refresh = true) { it.copy(activityStartEnabled = v) }
@@ -489,6 +494,7 @@ class AppStore private constructor(private val appContext: Context) {
             .putString(K_THEME, s.theme.name)
             .putString(K_CURRENCY, s.currency)
             .putString(K_NAME, s.userName)
+            .putString(K_GROCERY, s.groceryName)
             .putBoolean(K_INTRO, s.hasSeenIntro)
             .putBoolean(K_SUMMARY, s.dailySummaryEnabled)
             .putBoolean(K_ACTIVITY, s.activityStartEnabled)
@@ -520,6 +526,7 @@ class AppStore private constructor(private val appContext: Context) {
         theme = ThemeSetting.parse(prefs.getString(K_THEME, null)),
         currency = prefs.getString(K_CURRENCY, null) ?: "USD",
         userName = prefs.getString(K_NAME, null) ?: "",
+        groceryName = prefs.getString(K_GROCERY, null) ?: "",
         hasSeenIntro = prefs.getBoolean(K_INTRO, false),
         dailySummaryEnabled = prefs.getBoolean(K_SUMMARY, true),
         activityStartEnabled = prefs.getBoolean(K_ACTIVITY, true),
@@ -557,6 +564,7 @@ class AppStore private constructor(private val appContext: Context) {
         private const val K_THEME = "selectedTheme"
         private const val K_CURRENCY = "selectedCurrency"
         private const val K_NAME = "userName"
+        private const val K_GROCERY = "groceryName"
         private const val K_INTRO = "hasSeenIntroPage"
         private const val K_SUMMARY = "dailySummaryEnabled"
         private const val K_ACTIVITY = "activityStartEnabled"

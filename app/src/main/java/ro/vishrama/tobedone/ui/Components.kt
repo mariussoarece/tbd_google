@@ -865,6 +865,30 @@ fun AddedConfirmation(text: String, trigger: Int, color: Color = Color.White) {
     }
 }
 
+/**
+ * "💡 Tip" shown once, the first time a screen is opened (like the iPhone app).
+ * With enabled = false nothing is shown, and it still counts as not seen yet.
+ */
+@Composable
+fun FirstTimeTip(store: AppStore, key: String, message: String, enabled: Boolean = true) {
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(key, enabled) {
+        if (enabled && !store.tipShown(key)) {
+            store.markTipShown(key)
+            kotlinx.coroutines.delay(400)   // a moment after the screen slides in
+            show = true
+        }
+    }
+    if (show) {
+        AlertDialog(
+            onDismissRequest = { show = false },
+            title = { Text("💡 Tip") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { show = false }) { Text("Got it") } },
+        )
+    }
+}
+
 /** Red line under a field, e.g. "Please enter a price". */
 @Composable
 fun ErrorRow(text: String) {

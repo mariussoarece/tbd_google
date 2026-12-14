@@ -244,7 +244,7 @@ fun HomeScreen(store: AppStore, onOpen: (Screen) -> Unit) {
             GroupCard {
                 HomeRow("Shopping", Icons.Filled.ShoppingCart, IOS.Red, shoppingText) { onOpen(Screen.SHOPPING) }
                 RowDivider(58.dp)
-                HomeRow("Grocery", Icons.Filled.ShoppingBasket, IOS.Yellow, "${data.groceryItems.count { !it.isBought }}") { onOpen(Screen.GROCERY) }
+                HomeRow(settings.groceryTitle, Icons.Filled.ShoppingBasket, IOS.Yellow, "${data.groceryItems.count { !it.isBought }}") { onOpen(Screen.GROCERY) }
             }
         }
 
