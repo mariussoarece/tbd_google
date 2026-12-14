@@ -33,6 +33,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -79,7 +81,8 @@ import ro.vishrama.tobedone.ui.RowDivider
 import ro.vishrama.tobedone.ui.SectionHeader
 import ro.vishrama.tobedone.ui.Segmented
 import ro.vishrama.tobedone.ui.Stepper
-import ro.vishrama.tobedone.ui.NumberPickDialog
+import ro.vishrama.tobedone.ui.WheelPickerRow
+import ro.vishrama.tobedone.ui.DurationChoice
 import ro.vishrama.tobedone.ui.Chip
 import java.time.LocalDateTime
 import ro.vishrama.tobedone.ui.formatDateTime
@@ -283,7 +286,7 @@ fun DailyRoutineScreen(store: AppStore, onBack: () -> Unit, startWeekly: Boolean
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Starts at: ${formatTime(toLocalDateTime(a.date).toLocalTime())}")
-                    Text("Duration: ${a.durationMinutes} minutes")
+                    Text("Duration: ${DurationChoice.text(a.durationMinutes)}")
                     if (a.details.isNotBlank()) Text(a.details, color = g.secondaryText)
                 }
             },
@@ -355,11 +358,7 @@ private fun EditActivityDialog(
         RowDivider()
         DateTimeRow("Date", toLocalDateTime(date), { date = toMillis(it) })
         RowDivider()
-        GroupRow {
-            Text("Duration", fontSize = 17.sp, modifier = Modifier.weight(1f))
-            Text("$duration min", fontSize = 17.sp)
-            Stepper(onMinus = { duration = (duration - 5).coerceAtLeast(0) }, onPlus = { duration = (duration + 5).coerceAtMost(480) })
-        }
+        WheelPickerRow("Duration", DurationChoice.values, duration, DurationChoice::text) { duration = it }
         RowDivider()
         ReminderRows(remind, { remind = it }, toLocalDateTime(date), remindBefore) { remindBefore = it }
     }
@@ -653,14 +652,23 @@ private fun overlapGroups(items: List<Activity>): List<List<Activity>> {
 //  New Activity (iOS AddActivitySheet)
 // ---------------------------------------------------------------------
 
-/** The ways an activity can repeat. Only one can be on at a time. */
-private enum class Repeat(val label: String, val max: Int, val default: Int, val unit: (Int) -> String) {
-    DAILY("Repeat daily", 100, 7, { if (it == 1) "day" else "days" }),
-    WEEKLY("Repeat weekly", 52, 4, { if (it == 1) "week" else "weeks" }),
-    BIWEEKLY("Repeat biweekly", 78, 6, { if (it == 1) "time" else "times" }),          // every 2 weeks, up to 3 years
-    MONTHLY("Repeat monthly", 36, 12, { if (it == 1) "month" else "months" }),         // up to 3 years
-    YEARLY("Repeat yearly", 50, 5, { if (it == 1) "year" else "years" }),              // up to 50 years
+/** Repeat choices in the dropdown (besides Never). Only one at a time. */
+private enum class Repeat(val title: String, val max: Int, val default: Int) {
+    DAILY("Daily", 100, 7),          // up to 100 days
+    WEEKLY("Weekly", 52, 4),         // up to 1 year
+    BIWEEKLY("Biweekly", 78, 6),     // every 2 weeks, up to 3 years
+    MONTHLY("Monthly", 36, 12),      // up to 3 years
+    YEARLY("Yearly", 50, 5),         // up to 50 years
     ;
+
+    /** "7 days", "4 weeks", "6 Biweekly", "12 months", "5 years" */
+    fun countText(n: Int): String = when (this) {
+        DAILY -> if (n == 1) "1 day" else "$n days"
+        WEEKLY -> if (n == 1) "1 week" else "$n weeks"
+        BIWEEKLY -> "$n Biweekly"
+        MONTHLY -> if (n == 1) "1 month" else "$n months"
+        YEARLY -> if (n == 1) "1 year" else "$n years"
+    }
 
     /** The n-th date of the series (n = 0 is the first). Monthly/yearly keep the day of the
      *  month where they can: the 31st becomes the 30th or the 28th in shorter months. */
@@ -673,23 +681,26 @@ private enum class Repeat(val label: String, val max: Int, val default: Int, val
     }
 }
 
-/** "For  [ 12 months ]": tap to pick the number on a scroll wheel. */
+/** "Repeat   Never ▾": a dropdown with Never, Daily, Weekly, Biweekly, Monthly, Yearly. */
 @Composable
-private fun RepeatCountRow(kind: Repeat, count: Int, onCount: (Int) -> Unit) {
-    var picking by rememberSaveable { mutableStateOf(false) }
-    GroupRow {
-        Text(if (kind == Repeat.BIWEEKLY) "Every 2 weeks," else "For", fontSize = 17.sp, modifier = Modifier.weight(1f))
-        Chip("$count ${kind.unit(count)}") { picking = true }
-    }
-    if (picking) {
-        NumberPickDialog(
-            title = kind.label,
-            range = 1..kind.max,
-            initial = count,
-            unit = kind.unit,
-            onDismiss = { picking = false },
-            onPicked = onCount,
-        )
+private fun RepeatDropdownRow(selected: Repeat?, onSelect: (Repeat?) -> Unit) {
+    val g = LocalGrouped.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        GroupRow(onClick = { open = true }) {
+            Text("Repeat", fontSize = 17.sp, modifier = Modifier.weight(1f))
+            Text(selected?.title ?: "Never", fontSize = 17.sp, color = g.secondaryText)
+            Text(" ▾", fontSize = 15.sp, color = g.secondaryText)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.align(Alignment.TopEnd)) {
+            (listOf<Repeat?>(null) + Repeat.entries).forEach { kind ->
+                DropdownMenuItem(
+                    text = { Text(kind?.title ?: "Never", fontWeight = if (kind == selected) FontWeight.SemiBold else FontWeight.Normal) },
+                    trailingIcon = { if (kind == selected) Text("✓", color = IOS.Blue) },
+                    onClick = { open = false; onSelect(kind) },
+                )
+            }
+        }
     }
 }
 
@@ -703,11 +714,11 @@ private fun AddActivityDialog(
     val g = LocalGrouped.current
     // New activities start at 10:00 on the selected day
     var date by rememberSaveable { mutableStateOf(toMillis(defaultDay.atTime(LocalTime.of(10, 0)))) }
-    // Which repeat is on (null = none) and the number picked for each one
+    // The repeat picked in the dropdown (null = Never) and how many times
     // (kept as plain values so they survive rotating the phone)
     var repeatName by rememberSaveable { mutableStateOf<String?>(null) }
     val repeat = repeatName?.let { Repeat.valueOf(it) }
-    var counts by rememberSaveable { mutableStateOf(Repeat.entries.map { it.default }.toIntArray()) }
+    var repeatCount by rememberSaveable { mutableIntStateOf(1) }
     var name by rememberSaveable { mutableStateOf("") }
     var details by rememberSaveable { mutableStateOf("") }
     var duration by rememberSaveable { mutableIntStateOf(60) }
@@ -717,7 +728,7 @@ private fun AddActivityDialog(
 
     fun build(): List<Activity> {
         val kind = repeat
-        val count = if (kind == null) 1 else counts[kind.ordinal]
+        val count = if (kind == null) 1 else repeatCount
         val series = if (kind != null) newId() else null
         val start = toLocalDateTime(date)
         return (0 until count).map { n ->
@@ -772,22 +783,17 @@ private fun AddActivityDialog(
             GroupCard {
                 DateTimeRow("Date", toLocalDateTime(date), { date = toMillis(it) })
                 RowDivider()
-                // Repeat daily / weekly / biweekly / monthly / yearly: only one can be on
-                Repeat.entries.forEach { kind ->
-                    GroupRow {
-                        Text(kind.label, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                        Switch(
-                            checked = repeat == kind,
-                            onCheckedChange = { on -> repeatName = if (on) kind.name else null },
-                            colors = SwitchDefaults.colors(checkedTrackColor = IOS.Green),
-                        )
-                    }
-                    if (repeat == kind) {
-                        RowDivider()
-                        RepeatCountRow(kind, counts[kind.ordinal]) { n -> counts = counts.copyOf().also { it[kind.ordinal] = n } }
-                    }
-                    RowDivider()
+                // One repeat only: picking one replaces the previous one
+                RepeatDropdownRow(repeat) { kind ->
+                    repeatName = kind?.name
+                    repeatCount = kind?.default ?: 1
                 }
+                if (repeat != null) {
+                    RowDivider()
+                    // "For   12 months": tap for the scroll wheel
+                    WheelPickerRow("For", (1..repeat.max).toList(), repeatCount, { repeat.countText(it) }) { repeatCount = it }
+                }
+                RowDivider()
                 ReminderRows(remind, { remind = it }, toLocalDateTime(date), remindBefore) { remindBefore = it }
             }
 
@@ -797,11 +803,8 @@ private fun AddActivityDialog(
                 RowDivider()
                 FieldRow(details, { details = it }, "Description", singleLine = false)
                 RowDivider()
-                GroupRow {
-                    Text("Duration", fontSize = 17.sp, modifier = Modifier.weight(1f))
-                    Text("$duration min", fontSize = 17.sp)
-                    Stepper(onMinus = { duration = (duration - 5).coerceAtLeast(0) }, onPlus = { duration = (duration + 5).coerceAtMost(480) })
-                }
+                // Scroll wheel: 5-minute steps up to 2 h, then every 30 minutes
+                WheelPickerRow("Duration", DurationChoice.values, duration, DurationChoice::text) { duration = it }
             }
         }
     }

@@ -81,6 +81,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -581,6 +582,40 @@ fun NumberPickDialog(
             }
         },
     )
+}
+
+/**
+ * iOS-style row: title in black, the value in grey; tap the row to open or close
+ * a scroll wheel under it (e.g. "Duration   1 h 30 min").
+ */
+@Composable
+fun WheelPickerRow(title: String, values: List<Int>, selected: Int, text: (Int) -> String, onSelected: (Int) -> Unit) {
+    val g = LocalGrouped.current
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    GroupRow(onClick = { open = !open }) {
+        Text(title, fontSize = 17.sp, modifier = Modifier.weight(1f))
+        Text(text(selected), fontSize = 17.sp, color = if (open) IOS.Blue else g.secondaryText)
+    }
+    if (open) {
+        // The value nearest the selected one (for values saved before the wheel, e.g. 47 min)
+        val index = values.indices.minByOrNull { kotlin.math.abs(values[it] - selected) } ?: 0
+        key(values) {
+            WheelPicker(values.map(text), index, { onSelected(values[it]) },
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+        }
+    }
+}
+
+/** Activity length: up to 2 hours in 5-minute steps ("45 min"), then every 30 minutes up to 8 hours ("2h", "2h 30 min" …). */
+object DurationChoice {
+    val values: List<Int> = (0 until 120 step 5).toList() + (120..480 step 30).toList()
+
+    fun text(minutes: Int): String {
+        if (minutes < 120) return "$minutes min"
+        val h = minutes / 60
+        val m = minutes % 60
+        return if (m == 0) "${h}h" else "${h}h $m min"
+    }
 }
 
 private val WHEEL_ITEM = 40.dp
