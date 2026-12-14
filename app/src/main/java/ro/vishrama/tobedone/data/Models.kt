@@ -99,6 +99,9 @@ data class Activity(
     val repeatWeeks: Int = 0,
     val repeatsDaily: Boolean = false,
     val repeatDays: Int = 0,
+    /** Repeat every 2 weeks, month or year: "biweekly", "monthly" or "yearly" (null = none), and how many times. */
+    val repeatKind: String? = null,
+    val repeatCount: Int = 0,
     /** Extra reminder this many minutes before the start (null = none). */
     val reminderMinutes: Int? = null,
 ) {

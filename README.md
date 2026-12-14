@@ -74,6 +74,12 @@ The PNG files go to "ToBeDone Android Screenshots" on your Desktop.
 - A day's level is the average of its To Do + Monthly Expenses + Daily Routine score and the ratings you save yourself.
 - Confidence stats on one line: Best day, Worst day, 7‑day avg, 30‑day avg, Streak (days in a row above 0).
 
+**New in 3.0**
+- Time pickers are scroll wheels (hour and minute), with minutes in steps of 5.
+- Journal moods in colour: Awesome/Excellent green, Good/Not Bad yellow, Could be better orange, Bad/Worse red.
+- Daily Routine can also repeat biweekly (up to 3 years), monthly (up to 3 years) and yearly (up to 50 years).
+  Only one repeat option can be on; the number of times is picked on a scroll wheel.
+
 **Settings** – your name, theme (Default / Light / Dark), currency (same list as iOS),
 daily summary notification (default 21:00) and activity-start notifications.
 

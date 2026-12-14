@@ -40,6 +40,7 @@ internal object Storage {
                 .put("isCompleted", it.isCompleted).putOpt("seriesId", it.seriesId)
                 .put("repeatsWeekly", it.repeatsWeekly).put("repeatWeeks", it.repeatWeeks)
                 .put("repeatsDaily", it.repeatsDaily).put("repeatDays", it.repeatDays)
+                .putOpt("repeatKind", it.repeatKind).put("repeatCount", it.repeatCount)
                 .putOpt("reminderMinutes", it.reminderMinutes)
         })
         put("confidenceEntries", arr(d.confidenceEntries) {
@@ -127,6 +128,8 @@ internal object Storage {
                 repeatWeeks = it.optInt("repeatWeeks", 0),
                 repeatsDaily = it.optBoolean("repeatsDaily"),
                 repeatDays = it.optInt("repeatDays", 0),
+                repeatKind = it.optStringOrNull("repeatKind"),
+                repeatCount = it.optInt("repeatCount", 0),
                 reminderMinutes = it.optIntOrNull("reminderMinutes"),
             )
         },

@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -72,12 +73,13 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -508,22 +510,141 @@ fun DatePickDialog(initial: LocalDate, onDismiss: () -> Unit, onPicked: (LocalDa
     ) { DatePicker(state = state) }
 }
 
+/**
+ * Time picker with two scroll wheels (hour and minute), like iOS. Minutes go in steps of 5
+ * (00, 05 … 55); a time that isn't on a 5-minute step starts on the nearest one.
+ * In 12-hour mode a third wheel picks AM / PM.
+ */
 @Composable
 fun TimePickDialog(initial: LocalTime, onDismiss: () -> Unit, onPicked: (LocalTime) -> Unit) {
     val context = LocalContext.current
-    val state = rememberTimePickerState(
-        initialHour = initial.hour,
-        initialMinute = initial.minute,
-        is24Hour = android.text.format.DateFormat.is24HourFormat(context),
-    )
+    val is24 = android.text.format.DateFormat.is24HourFormat(context)
+    val start = roundTo5(initial)
+    var hour24 by rememberSaveable { mutableIntStateOf(start.hour) }
+    var minute by rememberSaveable { mutableIntStateOf(start.minute) }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = { onPicked(LocalTime.of(state.hour, state.minute)); onDismiss() }) { Text("OK") }
+            TextButton(onClick = { onPicked(LocalTime.of(hour24, minute)); onDismiss() }) { Text("OK") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        text = { TimePicker(state = state) },
+        title = { Text("Time") },
+        text = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                if (is24) {
+                    WheelPicker((0..23).map { "%02d".format(it) }, hour24, { hour24 = it }, Modifier.width(72.dp))
+                } else {
+                    // 12, 1, 2 … 11
+                    val labels = (0..11).map { if (it == 0) "12" else "$it" }
+                    WheelPicker(labels, hour24 % 12, { hour24 = it + if (hour24 >= 12) 12 else 0 }, Modifier.width(72.dp))
+                }
+                Text(":", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                WheelPicker((0..55 step 5).map { "%02d".format(it) }, minute / 5, { minute = it * 5 }, Modifier.width(72.dp))
+                if (!is24) {
+                    WheelPicker(listOf("AM", "PM"), if (hour24 >= 12) 1 else 0, { pm ->
+                        hour24 = hour24 % 12 + if (pm == 1) 12 else 0
+                    }, Modifier.width(72.dp))
+                }
+            }
+        },
     )
+}
+
+/** The nearest 5-minute step: 8:52 → 8:50, 8:53 → 8:55, 23:58 → 23:55. */
+fun roundTo5(t: LocalTime): LocalTime {
+    val total = ((t.hour * 60 + t.minute + 2) / 5 * 5).coerceAtMost(23 * 60 + 55)
+    return LocalTime.of(total / 60, total % 60)
+}
+
+/** Picks a whole number from [range] on a scroll wheel, e.g. "12 months". */
+@Composable
+fun NumberPickDialog(
+    title: String,
+    range: IntRange,
+    initial: Int,
+    unit: (Int) -> String,
+    onDismiss: () -> Unit,
+    onPicked: (Int) -> Unit,
+) {
+    var value by rememberSaveable { mutableIntStateOf(initial.coerceIn(range)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = { onPicked(value); onDismiss() }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text(title) },
+        text = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                WheelPicker(range.map { "$it" }, value - range.first, { value = range.first + it }, Modifier.width(90.dp))
+                Box(Modifier.height(WHEEL_ITEM * WHEEL_ROWS), contentAlignment = Alignment.CenterStart) {
+                    Text(unit(value), fontSize = 20.sp, modifier = Modifier.padding(start = 4.dp))
+                }
+            }
+        },
+    )
+}
+
+private val WHEEL_ITEM = 40.dp
+private const val WHEEL_ROWS = 5
+
+/**
+ * A scroll wheel: drag or fling to scroll, it stops on the item in the middle
+ * (the selected one, on a grey band). Tapping an item scrolls to it.
+ */
+@Composable
+fun WheelPicker(labels: List<String>, selected: Int, onSelected: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val g = LocalGrouped.current
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = selected.coerceIn(0, (labels.size - 1).coerceAtLeast(0)))
+    val scope = rememberCoroutineScope()
+    val fling = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(state)
+    // The item nearest the middle of the wheel
+    val centered by remember {
+        derivedStateOf {
+            val info = state.layoutInfo
+            val mid = (info.viewportStartOffset + info.viewportEndOffset) / 2
+            info.visibleItemsInfo.minByOrNull { kotlin.math.abs(it.offset + it.size / 2 - mid) }?.index ?: selected
+        }
+    }
+    val select by androidx.compose.runtime.rememberUpdatedState(onSelected)
+    LaunchedEffect(state) {
+        // Report the middle item once the wheel stops
+        snapshotFlow { state.isScrollInProgress to centered }
+            .collect { (moving, index) -> if (!moving) select(index) }
+    }
+    Box(modifier.height(WHEEL_ITEM * WHEEL_ROWS), contentAlignment = Alignment.Center) {
+        // Band behind the selected item
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(WHEEL_ITEM)
+                .clip(RoundedCornerShape(8.dp))
+                .background(g.fill),
+        )
+        LazyColumn(
+            state = state,
+            flingBehavior = fling,
+            contentPadding = PaddingValues(vertical = WHEEL_ITEM * (WHEEL_ROWS / 2)),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(labels.size) { i ->
+                val distance = kotlin.math.abs(i - centered)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(WHEEL_ITEM)
+                        .clickable { scope.launch { state.animateScrollToItem(i) } },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        labels[i],
+                        fontSize = if (distance == 0) 22.sp else 18.sp,
+                        fontWeight = if (distance == 0) FontWeight.SemiBold else FontWeight.Normal,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = when (distance) { 0 -> 1f; 1 -> 0.55f; else -> 0.3f }),
+                    )
+                }
+            }
+        }
+    }
 }
 
 // =====================================================================

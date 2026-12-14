@@ -201,7 +201,8 @@ fun JournalScreen(store: AppStore, onBack: () -> Unit) {
                 Text(e.mood.emoji, fontSize = 28.sp)
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(e.mood.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(e.mood.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = moodColor(e.mood),
+                            modifier = Modifier.weight(1f))
                         Text(formatDateTime(e.date), fontSize = 12.sp, color = g.secondaryText)
                     }
                     Text(
@@ -313,14 +314,18 @@ private fun JournalEditor(entry: JournalEntry?, onCancel: () -> Unit, onSave: (M
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (sel) IOS.Blue else g.card)
+                            .background(if (sel) moodColor(m) else g.card)
                             .clickable { mood = m }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(m.emoji, fontSize = 16.sp)
                         Spacer(Modifier.width(5.dp))
-                        Text(m.label, fontSize = 14.sp, color = if (sel) Color.White else MaterialTheme.colorScheme.onSurface)
+                        Text(m.label, fontSize = 14.sp, color = when {
+                            sel && moodColor(m) == MoodYellow -> Color.Black   // black reads better on yellow
+                            sel -> Color.White
+                            else -> moodColor(m)
+                        })
                     }
                 }
             }
@@ -424,4 +429,14 @@ private fun ColorDot(color: Color, description: String, selected: Boolean, onCli
             .clip(CircleShape)
             .background(color),
     )
+}
+
+// Mood colours: Awesome, Excellent green · Good, Not Bad yellow · Could be better orange · Bad, Worse red
+private val MoodYellow = Color(0xFFE0A800)   // a deeper yellow, so the text is readable on white
+
+private fun moodColor(m: Mood): Color = when (m) {
+    Mood.AWESOME, Mood.EXCELLENT -> IOS.Green
+    Mood.GOOD, Mood.NOT_BAD -> MoodYellow
+    Mood.COULD_BE_BETTER -> IOS.Orange
+    Mood.BAD, Mood.WORSE -> IOS.Red
 }
