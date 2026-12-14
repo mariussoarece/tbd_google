@@ -21,8 +21,8 @@ android {
         applicationId = "ro.vishrama.tobedone"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "3.0"
+        versionCode = 23
+        versionName = "3.0.1"
     }
 
     signingConfigs {

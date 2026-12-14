@@ -314,18 +314,15 @@ private fun JournalEditor(entry: JournalEntry?, onCancel: () -> Unit, onSave: (M
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(if (sel) moodColor(m) else g.card)
+                            .background(if (sel) IOS.Blue else g.card)
                             .clickable { mood = m }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(m.emoji, fontSize = 16.sp)
                         Spacer(Modifier.width(5.dp))
-                        Text(m.label, fontSize = 14.sp, color = when {
-                            sel && moodColor(m) == MoodYellow -> Color.Black   // black reads better on yellow
-                            sel -> Color.White
-                            else -> moodColor(m)
-                        })
+                        // Mood buttons stay plain; the colours are only in the list of entries
+                        Text(m.label, fontSize = 14.sp, color = if (sel) Color.White else MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
